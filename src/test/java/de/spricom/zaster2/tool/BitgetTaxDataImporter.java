@@ -5,7 +5,7 @@ import de.spricom.zaster2.mapper.BitgetTaxFutureRecordMapper;
 import de.spricom.zaster2.mapper.BitgetTaxSpotRecordMapper;
 import de.spricom.zaster2.repository.BitgetTaxFutureRecordRepository;
 import de.spricom.zaster2.repository.BitgetTaxSpotRecordRepository;
-import de.spricom.zaster2.service.BitgetApiImportService;
+import de.spricom.zaster2.service.BitgetApiImportServiceOld;
 import lombok.extern.log4j.Log4j2;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +17,7 @@ import java.io.IOException;
 @Log4j2
 public class BitgetTaxDataImporter {
     @Autowired
-    private BitgetApiImportService service;
+    private BitgetApiImportServiceOld service;
 
     @Autowired
     private BitgetApi api;

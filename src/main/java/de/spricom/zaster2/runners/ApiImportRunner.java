@@ -15,13 +15,14 @@ import java.io.IOException;
 public class ApiImportRunner implements ApplicationRunner {
 
     @Autowired
-    private BitgetApiImportService bitgetApiImportService;
+    private OkxApiImportService okxApiImportService;
 
     @Autowired
-    private OkxApiImportService okxApiImportService;
+    private BitgetApiImportService bitgetApiImportService;
 
     @Override
     public void run(ApplicationArguments args) throws IOException {
         okxApiImportService.importLastBillDetails();
+        bitgetApiImportService.importLastFinancialRecords();
     }
 }

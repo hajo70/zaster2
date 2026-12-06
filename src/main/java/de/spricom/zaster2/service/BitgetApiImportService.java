@@ -1,166 +1,119 @@
 package de.spricom.zaster2.service;
 
-import com.bitget.openapi.dto.response.ResponseResult;
-import de.spricom.zaster2.bitget.BitgetApi;
-import de.spricom.zaster2.entities.BitgetFutureOrderEntity;
-import de.spricom.zaster2.entities.BitgetFuturePositionEntity;
-import de.spricom.zaster2.entities.BitgetTaxFutureRecordEntity;
-import de.spricom.zaster2.entities.BitgetTaxSpotRecordEntity;
-import de.spricom.zaster2.mapper.BitgetFutureOrderMapper;
-import de.spricom.zaster2.mapper.BitgetFuturePositionMapper;
-import de.spricom.zaster2.mapper.BitgetTaxFutureRecordMapper;
-import de.spricom.zaster2.mapper.BitgetTaxSpotRecordMapper;
-import de.spricom.zaster2.repository.BitgetFutureOrderRepository;
-import de.spricom.zaster2.repository.BitgetFuturePositionRepository;
-import de.spricom.zaster2.repository.BitgetTaxFutureRecordRepository;
-import de.spricom.zaster2.repository.BitgetTaxSpotRecordRepository;
+import de.spricom.botlib.api.bitget.model.BitgetFinancialRecordsData;
+import de.spricom.botlib.api.bitget.model.BitgetFinancialRecordsItem;
+import de.spricom.botlib.api.bitget.model.BitgetFinancialRecordsRequest;
+import de.spricom.botlib.api.bitget.model.BitgetResponse;
+import de.spricom.botlib.api.bitget.service.BitgetApiClient;
+import de.spricom.zaster2.entities.BitgetFinancialRecordEntity;
+import de.spricom.zaster2.mapper.BitgetFinancialRecordMapper;
+import de.spricom.zaster2.repository.BitgetFinancialRecordRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.io.IOException;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 
+/**
+ * Imports Bitget unified account financial records into {@code bitget_financial_records}.
+ * <p>
+ * Bitget only returns records of the last 90 days, and a single request may span at most 30 days.
+ * For each category the import therefore starts at the newest record already stored (or 90 days ago),
+ * walks forward in windows of at most 30 days and follows the cursor within each window.
+ * Records are saved by id, so overlapping windows do not create duplicates.
+ */
 @Service
 @Transactional
 @RequiredArgsConstructor
 @Log4j2
 public class BitgetApiImportService {
-    private final BitgetApi api;
-    private final BitgetFutureOrderRepository futureOrderRepository;
-    private final BitgetFuturePositionRepository futurePositionRepository;
-    private final BitgetTaxFutureRecordRepository taxFutureRecordRepository;
-    private final BitgetTaxSpotRecordRepository taxSpotRecordRepository;
-    private final BitgetFutureOrderMapper futureOrderMapper;
-    private final BitgetFuturePositionMapper futurePositionMapper;
-    private final BitgetTaxFutureRecordMapper taxFutureRecordMapper;
-    private final BitgetTaxSpotRecordMapper taxSpotRecordMapper;
+    static final List<String> CATEGORIES =
+            List.of("SPOT", "MARGIN", "USDT-FUTURES", "COIN-FUTURES", "USDC-FUTURES", "OTHER");
+    static final Duration ACCESS_WINDOW = Duration.ofDays(90);
+    static final Duration MAX_WINDOW = Duration.ofDays(30);
+    private static final int LIMIT = 100;
+    private static final int MAX_PAGES_PER_WINDOW = 1000;
 
-    public void importLatestOrders() throws IOException {
-        Instant startTime = withinLast90Days(futureOrderRepository.findMaxUpdatedAt());
-        log.info("importing orders from {}", startTime);
-        Long endId = null;
-        for(int i = 0; i < 100; i++) {
-            ResponseResult<Map> result = api.getHistoryOrder(startTime, endId);
-            String endIdString = (String) result.getData().get("endId");
-            if (endIdString == null || endIdString.isBlank()) {
-                break;
-            }
-            endId = Long.parseLong(endIdString);
-            List<?> entrustedList = (List<?>) result.getData().get("entrustedList");
-            if (entrustedList.isEmpty()) {
-                break;
-            }
-            log.info("got {} history orders, endId: {}", entrustedList.size(), endId);
-            saveFutureOrders(entrustedList);
+    private final BitgetApiClient apiClient;
+    private final BitgetFinancialRecordRepository financialRecordRepository;
+    private final BitgetFinancialRecordMapper financialRecordMapper;
+    private final Clock clock;
+
+    public void importLastFinancialRecords() {
+        int count = 0;
+        for (String category : CATEGORIES) {
+            count += importLastFinancialRecords(category);
         }
+        log.info("Imported {} Bitget financial records.", count);
     }
 
-    public void importLatestPositions() throws IOException {
-        Instant startTime = withinLast90Days(futurePositionRepository.findMaxUpdatedAt());
-        log.info("importing positions from {}", startTime);
-        Long endId = null;
-        for(int i = 0; i < 100; i++) {
-            ResponseResult<Map> result = api.getHistoryPosition(startTime, endId);
-            String endIdString = (String) result.getData().get("endId");
-            if (endIdString == null || endIdString.isBlank()) {
-                break;
+    public int importLastFinancialRecords(String category) {
+        Instant now = clock.instant();
+        // keep a small safety margin, so the start is not outside the 90 days when the request arrives
+        Instant earliest = now.minus(ACCESS_WINDOW).plus(Duration.ofMinutes(1));
+        Instant maxTs = financialRecordRepository.findMaxTs(category);
+        Instant startTime = maxTs == null || maxTs.isBefore(earliest) ? earliest : maxTs;
+        int count = 0;
+        while (startTime.isBefore(now)) {
+            Instant endTime = startTime.plus(MAX_WINDOW);
+            if (endTime.isAfter(now)) {
+                endTime = now;
             }
-            endId = Long.parseLong(endIdString);
-            List<?> list = (List<?>) result.getData().get("list");
-            if (list.isEmpty()) {
-                break;
-            }
-            log.info("got {} history orders, endId: {}", list.size(), endId);
-            saveFuturePositions(list);
-        }
-    }
-
-    private Instant withinLast90Days(Instant utime) {
-        if (utime != null) {
-            return utime;
-        }
-        return Instant.now().minus(91, ChronoUnit.DAYS);
-    }
-
-    public void importLatestTaxFutureRecords() throws IOException {
-        Instant startTime = taxFutureRecordRepository.findMaxTimestamp();
-        log.info("importing tax future records from {}", startTime);
-        boolean done = false;
-        for(int i = 0; i < 100 && !done; i++) {
-            Instant endTime = startTime.plus(10, ChronoUnit.DAYS);
-            if (endTime.isAfter(Instant.now())) {
-                done = true;
-                endTime = Instant.now();
-            }
-            ResponseResult<List> result = api.taxFutureRecord(startTime, endTime);
-            saveTaxFutureRecords(result);
-            startTime = endTime;
-            throdle(1000);
-        }
-    }
-
-    public void importLatestTaxSpotRecords() throws IOException {
-        Instant startTime = taxSpotRecordRepository.findMaxTimestamp();
-        log.info("importing tax spot records from {}", startTime);
-        boolean done = false;
-        for(int i = 0; i < 100 && !done; i++) {
-            Instant endTime = startTime.plus(10, ChronoUnit.DAYS);
-            if (endTime.isAfter(Instant.now())) {
-                done = true;
-                endTime = Instant.now();
-            }
-            ResponseResult<List> result = api.taxSpotRecord(startTime, endTime);
-            saveTaxSpotRecords(result);
+            count += importWindow(category, startTime, endTime);
             startTime = endTime;
         }
+        log.info("Imported {} Bitget financial records for {}.", count, category);
+        return count;
     }
 
-    private void saveFutureOrders(List<?> resultList) {
-        for (Object json : resultList) {
-            Map<String, String> data = (Map<String, String>) json;
-            BitgetFutureOrderEntity entity = futureOrderMapper.toEntity(data);
-            BitgetFutureOrderEntity saved = futureOrderRepository.save(entity);
-            log.info("saved {}", saved);
+    private int importWindow(String category, Instant startTime, Instant endTime) {
+        int count = 0;
+        String cursor = null;
+        for (int page = 0; page < MAX_PAGES_PER_WINDOW; page++) {
+            BitgetFinancialRecordsRequest req = BitgetFinancialRecordsRequest.builder()
+                    .category(category)
+                    .startTime(startTime.toEpochMilli())
+                    .endTime(endTime.toEpochMilli())
+                    .limit(LIMIT)
+                    .cursor(cursor)
+                    .build();
+            BitgetFinancialRecordsData data = fetch(req);
+            List<BitgetFinancialRecordsItem> items = data.getList();
+            if (items == null || items.isEmpty()) {
+                return count;
+            }
+            for (BitgetFinancialRecordsItem item : items) {
+                BitgetFinancialRecordEntity entity = financialRecordMapper.toEntity(item);
+                // store the requested category, so findMaxTs(category) finds it again
+                // (Bitget's docs show e.g. "Margin" in responses for category MARGIN)
+                entity.setCategory(category);
+                financialRecordRepository.save(entity);
+                count++;
+            }
+            log.debug("Got {} Bitget financial records for {} between {} and {}.",
+                    items.size(), category, startTime, endTime);
+            if (!data.hasMore() || items.size() < LIMIT || Objects.equals(cursor, data.getCursor())) {
+                return count;
+            }
+            cursor = data.getCursor();
         }
+        throw new IllegalStateException("Too many pages of Bitget financial records for " + category
+                + " between " + startTime + " and " + endTime);
     }
 
-    private void saveFuturePositions(List<?> resultList) {
-        for (Object json : resultList) {
-            Map<String, String> data = (Map<String, String>) json;
-            BitgetFuturePositionEntity entity = futurePositionMapper.toEntity(data);
-            BitgetFuturePositionEntity saved = futurePositionRepository.save(entity);
-            log.info("saved {}", saved);
+    private BitgetFinancialRecordsData fetch(BitgetFinancialRecordsRequest req) {
+        BitgetResponse<BitgetFinancialRecordsData> response = apiClient.getFinancialRecords(req);
+        if (response == null || !response.isSuccess()) {
+            String code = response == null ? null : response.getCode();
+            String msg = response == null ? "empty response" : response.getMsg();
+            throw new IllegalStateException("Bitget financial records request failed for "
+                    + req.getCategory() + ": code=" + code + ", msg=" + msg);
         }
-    }
-
-    private void saveTaxFutureRecords(ResponseResult<List> result) {
-        for (Object json : result.getData()) {
-            Map<String, String> data = (Map<String, String>) json;
-            BitgetTaxFutureRecordEntity entity = taxFutureRecordMapper.toEntity(data);
-            BitgetTaxFutureRecordEntity saved = taxFutureRecordRepository.save(entity);
-            log.info("saved {}", saved);
-        }
-    }
-
-    private void saveTaxSpotRecords(ResponseResult<List> result) {
-        for (Object json : result.getData()) {
-            Map<String, String> data = (Map<String, String>) json;
-            BitgetTaxSpotRecordEntity entity = taxSpotRecordMapper.toEntity(data);
-            BitgetTaxSpotRecordEntity saved = taxSpotRecordRepository.save(entity);
-            log.info("saved {}", saved);
-        }
-    }
-
-    private void throdle(int ms) {
-        try {
-            Thread.sleep(ms);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        return response.getData() == null ? new BitgetFinancialRecordsData() : response.getData();
     }
 }
