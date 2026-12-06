@@ -1,7 +1,7 @@
 package de.spricom.zaster2.mapper;
 
+import de.spricom.botlib.api.okx.model.BillDetailsData;
 import de.spricom.zaster2.entities.OkxBillDetailsEntity;
-import de.spricom.zaster2.okx.model.BillDetailsData;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;

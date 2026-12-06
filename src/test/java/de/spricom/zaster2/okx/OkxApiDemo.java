@@ -1,8 +1,8 @@
 package de.spricom.zaster2.okx;
 
-import de.spricom.zaster2.okx.model.BillDetailsData;
-import de.spricom.zaster2.okx.model.BillDetailsRequest;
-import de.spricom.zaster2.okx.service.OkxApiClient;
+import de.spricom.botlib.api.okx.model.BillDetailsData;
+import de.spricom.botlib.api.okx.model.BillDetailsRequest;
+import de.spricom.botlib.api.okx.service.OkxApiClient;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,8 +22,7 @@ public class OkxApiDemo {
     @Test
     void showBillDetails() {
         log.info("Requesting bill details...");
-        BillDetailsRequest req = new BillDetailsRequest();
-        req.setAfter("4051496405116391426");
+        BillDetailsRequest req = BillDetailsRequest.builder().after("4051496405116391426").build();
         List<BillDetailsData> data = okxApiClient.getBillsDetails(req);
         int count = 0;
         for (BillDetailsData details : data) {

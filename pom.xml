@@ -57,6 +57,11 @@
         </dependency>
 
         <dependency>
+            <groupId>de.spricom.zaster</groupId>
+            <artifactId>botlib</artifactId>
+            <version>1.0.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
             <groupId>com.upex.contract</groupId>
             <artifactId>bitget-java-sdk-api</artifactId>
             <version>1.0.1-SNAPSHOT</version>
@@ -112,7 +117,7 @@
     </dependencies>
 
     <build>
-        <defaultGoal>spring-boot:run</defaultGoal>
+        <defaultGoal>clean verify spring-boot:run</defaultGoal>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

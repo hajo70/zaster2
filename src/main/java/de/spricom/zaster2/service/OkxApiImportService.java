@@ -1,10 +1,10 @@
 package de.spricom.zaster2.service;
 
+import de.spricom.botlib.api.okx.model.BillDetailsData;
+import de.spricom.botlib.api.okx.model.BillDetailsRequest;
+import de.spricom.botlib.api.okx.service.OkxApiClient;
 import de.spricom.zaster2.entities.OkxBillDetailsEntity;
 import de.spricom.zaster2.mapper.OkxBillDetailsMapper;
-import de.spricom.zaster2.okx.model.BillDetailsData;
-import de.spricom.zaster2.okx.model.BillDetailsRequest;
-import de.spricom.zaster2.okx.service.OkxApiClient;
 import de.spricom.zaster2.repository.OkxBillDetailsRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -23,12 +23,13 @@ public class OkxApiImportService {
     private final OkxBillDetailsMapper billDetailsMapper;
 
     public void importLastBillDetails() {
-        BillDetailsRequest req = new BillDetailsRequest();
         Long maxBillId = billDetailsRepository.findMaxBillId();
-        req.setBefore(maxBillId == null ? null : String.valueOf(maxBillId));
+        String before = maxBillId == null ? null : String.valueOf(maxBillId);
+        String after = null;
         List<BillDetailsData> billDetails;
         int count = 0;
         do {
+            BillDetailsRequest req = BillDetailsRequest.builder().before(before).after(after).build();
             billDetails = apiClient.getBillsDetails(req);
             OkxBillDetailsEntity entity = null;
             for (BillDetailsData billDetail : billDetails) {
@@ -37,7 +38,7 @@ public class OkxApiImportService {
                 count++;
             }
             if (entity != null && (maxBillId == null || maxBillId < entity.getBillId())) {
-                req.setAfter(String.valueOf(entity.getBillId()));
+                after = String.valueOf(entity.getBillId());
             } else {
                 break;
             }

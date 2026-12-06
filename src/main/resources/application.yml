@@ -1,0 +1,61 @@
+debug: false
+
+server:
+  port: ${PORT:8080}
+
+spring:
+  config:
+    import:
+      - classpath:api-config.yml
+  # Database connection settings
+  datasource:
+    url: jdbc:mariadb://localhost:3306/zaster2
+    username: bot
+    password.encrypted: JUxrX2WLt4DxDNmCapcOBg==
+    driver-class-name: org.mariadb.jdbc.Driver
+
+  # JPA and Hibernate settings
+  jpa:
+    hibernate:
+      naming:
+        implicit-strategy: org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyJpaImpl
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+      # Update the database schema automatically
+      ddl-auto: update
+    properties:
+      hibernate:
+        format_sql: true
+    defer-datasource-initialization: true
+
+  # Async and Scheduling
+  threads:
+    virtual:
+      enabled: true
+
+  # Vaadin
+  mustache:
+    check-template-location: false
+
+vaadin:
+  # Launch the default browser when starting the application in development mode
+  launch-browser: true
+  # To improve the performance during development.
+  # For more information https://vaadin.com/docs/latest/integrations/spring/configuration#special-configuration-parameters
+  allowed-packages: com.vaadin,org.vaadin,com.flowingcode,de.spricom
+
+zaster2:
+  bitget:
+    url: https://api.bitget.com
+    api-key.encrypted: n9ige1pdaN6S+t055mkgAEVs2K1eN1lsgMk/Ksl2rtHJ5nJmS03hKegwMb31M0nx
+    secret-key.encrypted: CsgXn1MS6eH48nqZPHup/s+CBCC5rFSSqqMip/jJ4PI/aAO+vYL9GNiA4mX2DStYITjjmM3DlWMg+8lzBBzZ+xV6SOkE8LYb/55xwqcEPmI=
+    pass-phrase.encrypted: 0wPWjlqutIyOYUGy085brBV6SOkE8LYb/55xwqcEPmI=
+  binance:
+    url: https://todo
+    api-key.encrypted: ZV6czyCA3DaMSVc9vo2EwsXfmwJj4Lb4jxMGOhNSs7J5eJnOnYW6IMVIB9uajMLW7wjc7gdL0ZHWvaAzvvjuwhV6SOkE8LYb/55xwqcEPmI=
+    secret-key.encrypted: KX2EjPuC14UiKpWzWgu1gRvSm5Mn2QKuqYVo6nO6qLik6+bG/js4AVLr4u8x+ifPPTWek75UaqasuqAK15QOoRV6SOkE8LYb/55xwqcEPmI=
+
+# Logging settings
+logging:
+  level:
+    sql: info
+    de.spricom.zaster2: debug

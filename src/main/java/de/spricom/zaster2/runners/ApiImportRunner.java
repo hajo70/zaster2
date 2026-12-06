@@ -23,10 +23,5 @@ public class ApiImportRunner implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) throws IOException {
         okxApiImportService.importLastBillDetails();
-
-        bitgetApiImportService.importLatestOrders();
-        bitgetApiImportService.importLatestPositions();
-        bitgetApiImportService.importLatestTaxFutureRecords();
-        bitgetApiImportService.importLatestTaxSpotRecords();
     }
 }
