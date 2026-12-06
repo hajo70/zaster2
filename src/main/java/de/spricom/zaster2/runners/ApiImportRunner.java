@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 
 @Component
-@Profile("!test")
+@Profile("run")
 public class ApiImportRunner implements ApplicationRunner {
 
     @Autowired
