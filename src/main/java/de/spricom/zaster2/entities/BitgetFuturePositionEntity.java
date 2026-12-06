@@ -20,6 +20,12 @@ public class BitgetFuturePositionEntity {
     @Id
     private Long positionId;
 
+    /**
+     * Product type (USDT-FUTURES, COIN-FUTURES, USDC-FUTURES); null for positions imported with the old v2 API.
+     */
+    @Column(length = 20)
+    private String category;
+
     @Column(length = 20)
     private String symbol;
 
@@ -61,6 +67,9 @@ public class BitgetFuturePositionEntity {
 
     @Column(precision = 20, scale = 10)
     private BigDecimal closeFee;
+
+    @Column(precision = 20, scale = 10)
+    private BigDecimal cashDividend;
 
     @Column(columnDefinition = "DATETIME(0)", nullable = false)
     private Instant createdAt;

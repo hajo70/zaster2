@@ -20,4 +20,9 @@ public class BitgetApiImportServiceDemo {
     void importLastFinancialRecords() {
         service.importLastFinancialRecords();
     }
+
+    @Test
+    void importLatestPositions() {
+        service.importLatestPositions();
+    }
 }
