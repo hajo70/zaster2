@@ -1,6 +1,7 @@
 package de.spricom.zaster2.runners;
 
 import de.spricom.zaster2.service.BitgetApiImportService;
+import de.spricom.zaster2.service.BitgetTaxRecordImportService;
 import de.spricom.zaster2.service.OkxApiImportService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
@@ -20,10 +21,14 @@ public class ApiImportRunner implements ApplicationRunner {
     @Autowired
     private BitgetApiImportService bitgetApiImportService;
 
+    @Autowired
+    private BitgetTaxRecordImportService bitgetTaxRecordImportService;
+
     @Override
     public void run(ApplicationArguments args) throws IOException {
         okxApiImportService.importLastBillDetails();
         bitgetApiImportService.importLastFinancialRecords();
         bitgetApiImportService.importLatestPositions();
+        bitgetTaxRecordImportService.importLastTaxRecords();
     }
 }
