@@ -1,14 +1,13 @@
 package de.spricom.zaster2.repository;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import de.spricom.zaster2.entities.BitgetTaxFutureRecordEntity;
 import de.spricom.zaster2.mapper.BitgetTaxFutureRecordMapper;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.Map;
 
@@ -25,7 +24,7 @@ class BitgetTaxFutureRecordRepositoryTest {
     private BitgetTaxFutureRecordMapper recordMapper;
 
     @Test
-    void save_record() throws JsonProcessingException {
+    void save_record() {
         String json = """
                 {
                 	"id":"1401500221916745735",
