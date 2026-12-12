@@ -91,6 +91,32 @@ class BitgetTaxRecordImportServiceTest {
     }
 
     @Test
+    void skipsWindowShorterThanOneHour() {
+        when(repository.findMaxTs("USDT-FUTURES")).thenReturn(NOW.minus(Duration.ofMinutes(59)));
+
+        int count = service.importLastTaxRecords("USDT-FUTURES");
+
+        assertThat(count).isZero();
+        verify(apiClient, never()).getTaxRecords(any(BitgetTaxRecordsRequest.class));
+    }
+
+    @Test
+    void skipsTrailingRemainderShorterThanOneHour() {
+        Instant maxTs = NOW.minus(Duration.ofDays(7)).minus(Duration.ofMinutes(30));
+        when(repository.findMaxTs("USDT-FUTURES")).thenReturn(maxTs);
+        when(apiClient.getTaxRecords(any(BitgetTaxRecordsRequest.class))).thenAnswer(inv -> {
+            requests.add(inv.getArgument(0));
+            return response(List.of());
+        });
+
+        service.importLastTaxRecords("USDT-FUTURES");
+
+        assertThat(requests).hasSize(1);
+        assertThat(requests.getFirst().getStartTime()).isEqualTo(maxTs.toEpochMilli());
+        assertThat(requests.getFirst().getEndTime()).isEqualTo(maxTs.plus(Duration.ofDays(7)).toEpochMilli());
+    }
+
+    @Test
     void importsAllBizTypes() {
         when(repository.findMaxTs(any())).thenReturn(NOW.minus(Duration.ofDays(1)));
         when(apiClient.getTaxRecords(any(BitgetTaxRecordsRequest.class))).thenAnswer(inv -> {
@@ -101,7 +127,7 @@ class BitgetTaxRecordImportServiceTest {
         service.importLastTaxRecords();
 
         assertThat(requests).extracting(BitgetTaxRecordsRequest::getBizType)
-                .containsExactly("SPOT", "MARGIN", "USDT-FUTURES", "COIN-FUTURES", "USDC-FUTURES", "OTHER");
+                .containsExactly("SPOT", "USDT-FUTURES", "OTHER");
     }
 
     @Test

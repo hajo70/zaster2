@@ -27,6 +27,7 @@ import java.util.Objects;
  * For each bizType the import therefore starts at the newest record already stored (or 366 days ago),
  * walks forward in windows of at most 7 days and pages within each window, passing the id of the last
  * record as cursor. Records are saved by id, so overlapping windows do not create duplicates.
+ * Windows shorter than one hour are skipped, because Bitget rejects them.
  * The endpoint allows only one request per second, so requests are paced; a first full import
  * (6 bizTypes × 53 windows) takes several minutes.
  */
@@ -36,9 +37,14 @@ import java.util.Objects;
 @Log4j2
 public class BitgetTaxRecordImportService {
     static final List<String> BIZ_TYPES =
-            List.of("SPOT", "MARGIN", "USDT-FUTURES", "COIN-FUTURES", "USDC-FUTURES", "OTHER");
+            List.of("SPOT", "USDT-FUTURES", "OTHER");
     static final Duration ACCESS_WINDOW = Duration.ofDays(366);
     static final Duration MAX_WINDOW = Duration.ofDays(7);
+    /**
+     * Bitget rejects very short windows with 48001 "Parameter validation failed", so shorter remainders
+     * are left for the next import.
+     */
+    static final Duration MIN_WINDOW = Duration.ofHours(1);
     static final int LIMIT = 500;
     private static final int MAX_PAGES_PER_WINDOW = 1000;
 
@@ -76,7 +82,8 @@ public class BitgetTaxRecordImportService {
 
     /**
      * Splits the time from the newest stored timestamp (at most 366 days back) until now into windows of
-     * at most 7 days.
+     * at most 7 days. A remainder shorter than {@link #MIN_WINDOW} is not requested; the next import
+     * picks it up, because it starts at the newest stored record again.
      */
     private List<Window> windowsSince(Instant newestStored) {
         Instant now = clock.instant();
@@ -84,7 +91,7 @@ public class BitgetTaxRecordImportService {
         Instant earliest = now.minus(ACCESS_WINDOW).plus(Duration.ofMinutes(1));
         Instant start = newestStored == null || newestStored.isBefore(earliest) ? earliest : newestStored;
         List<Window> windows = new ArrayList<>();
-        while (start.isBefore(now)) {
+        while (Duration.between(start, now).compareTo(MIN_WINDOW) >= 0) {
             Instant end = start.plus(MAX_WINDOW);
             if (end.isAfter(now)) {
                 end = now;
