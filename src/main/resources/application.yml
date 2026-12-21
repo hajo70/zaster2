@@ -44,7 +44,10 @@ vaadin:
   allowed-packages: com.vaadin,org.vaadin,com.flowingcode,de.spricom
 
 zaster2:
+  okx:
+    account: hajo70-read
   bitget:
+    account: hajo70-read
     url: https://api.bitget.com
     api-key.encrypted: n9ige1pdaN6S+t055mkgAEVs2K1eN1lsgMk/Ksl2rtHJ5nJmS03hKegwMb31M0nx
     secret-key.encrypted: CsgXn1MS6eH48nqZPHup/s+CBCC5rFSSqqMip/jJ4PI/aAO+vYL9GNiA4mX2DStYITjjmM3DlWMg+8lzBBzZ+xV6SOkE8LYb/55xwqcEPmI=
